@@ -52,6 +52,8 @@ import {
   readCurrentPricingVersion,
 } from "../core/naming";
 import { inspectName } from "./inspectName";
+import { liveGranteeOf } from "./accountChecks";
+import { runsProtocolAtLeast } from "../core/protocolVersion";
 import { explainUnavailable } from "./preflight";
 import { convertWeiToNative, nowSeconds } from "../utils/formatting";
 
@@ -181,6 +183,46 @@ export async function ensureDomainNotRegistered(ctx: DotnsContext, name: string)
   throw new DomainUnavailableError(await formatDomainName(ctx, label), detail);
 }
 
+// The first release whose paid registration refuses a name under a live grant.
+const GRANTED_NAMES_RESERVED_FROM = "2.0.1";
+
+// Refuses a paid registration of a name under a live grant, which `register()` rejects
+// with NameGranted for every caller from GRANTED_NAMES_RESERVED_FROM: a granted name is
+// registered only through `registerReserved`, which spends the grant and mints to its caller.
+export class NameGrantedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "NameGrantedError";
+  }
+}
+
+export async function ensureNotGranted(
+  ctx: DotnsContext,
+  name: string,
+  owner: Address,
+): Promise<void> {
+  if (!(await runsProtocolAtLeast(ctx, GRANTED_NAMES_RESERVED_FROM))) return;
+  const label = await normaliseName(ctx, name);
+  const grantee = await liveGranteeOf(ctx, label);
+  if (grantee === null) return;
+  const domain = await formatDomainName(ctx, label);
+  if (checksumAddress(grantee) !== checksumAddress(owner)) {
+    throw new NameGrantedError(
+      `${domain} is granted to ${grantee} and cannot be registered by anyone else.`,
+    );
+  }
+  if (checksumAddress(await ownEvmAddress(ctx)) !== checksumAddress(grantee)) {
+    throw new NameGrantedError(
+      `${domain} is granted to ${grantee}: only that account can register it, through the ` +
+        `governance path.`,
+    );
+  }
+  throw new NameGrantedError(
+    `${domain} is granted to ${grantee}: register it through the governance path ` +
+      `(\`dotns register domain --name ${label} --governance\`).`,
+  );
+}
+
 export type GenerateCommitmentOptions = {
   owner?: Address;
   secret?: Hex;
@@ -305,6 +347,54 @@ export async function submitCommitment(ctx: DotnsContext, commitment: Hex): Prom
     [commitment],
     "Commitment",
   );
+}
+
+/// The cost-model version the controller stamped on `commitment` when it was committed.
+export async function readCommittedPricingVersion(
+  ctx: DotnsContext,
+  commitment: Hex,
+): Promise<bigint> {
+  return read<bigint>(
+    ctx,
+    ctx.contracts.DOTNS_REGISTRAR_CONTROLLER,
+    DOTNS_REGISTRAR_CONTROLLER_ABI,
+    "committedPricingVersion",
+    [commitment],
+  );
+}
+
+export type CommitRegistrationHooks = {
+  /** Called with each commitment before it is submitted. */
+  onGenerated?: (generated: GeneratedCommitment) => void;
+  /** Called when the pricing version moved between sealing and committing. */
+  onPricingRotated?: (sealed: bigint, stamped: bigint) => void;
+};
+
+/// Generates and submits a commitment, then checks the pricing version the controller
+/// stamped on it. The version sealed into the commitment is read before the commit lands,
+/// so a pricing rotation in between leaves a commitment that no reveal can match; the
+/// commitment is then rebuilt at the new version and committed once more, and a second
+/// mismatch fails.
+export async function commitRegistration(
+  ctx: DotnsContext,
+  name: string,
+  opts: GenerateCommitmentOptions = {},
+  hooks: CommitRegistrationHooks = {},
+): Promise<GeneratedCommitment> {
+  for (let attempt = 1; ; attempt += 1) {
+    const generated = await generateCommitment(ctx, name, opts);
+    hooks.onGenerated?.(generated);
+    await submitCommitment(ctx, generated.commitment);
+    const sealed = generated.registration.pricingVersion;
+    const stamped = await readCommittedPricingVersion(ctx, generated.commitment);
+    if (stamped === sealed) return generated;
+    if (attempt >= 2) {
+      throw new Error(
+        `The pricing version changed again while committing (sealed ${sealed}, stamped ${stamped}); try again.`,
+      );
+    }
+    hooks.onPricingRotated?.(sealed, stamped);
+  }
 }
 
 async function readCommitmentTimestamp(ctx: DotnsContext, commitment: Hex): Promise<number> {
@@ -731,9 +821,9 @@ export async function registerName(
 ): Promise<RegistrationResult> {
   const label = await normaliseName(ctx, name);
   await ensureDomainNotRegistered(ctx, label);
+  await ensureNotGranted(ctx, label, opts.owner ?? (await ownEvmAddress(ctx)));
 
-  const { commitment, registration } = await generateCommitment(ctx, label, opts);
-  await submitCommitment(ctx, commitment);
+  const { commitment, registration } = await commitRegistration(ctx, label, opts);
   await waitForMinimumCommitmentAge(ctx, commitment, { commitmentBuffer: opts.commitmentBuffer });
 
   const owner = registration.owner;

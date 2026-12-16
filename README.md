@@ -17,7 +17,7 @@ This monorepo exists to concentrate shared logic in one place, with explicit bou
 
 ## Status
 
-This is reference and proof-of-concept tooling for the dotNS protocol, intended for reference and experimentation. Unless a specific release states otherwise, it has not received a full security audit; see [SECURITY.md](./SECURITY.md) for the security status and disclosure process. The defaults target Polkadot Hub and the Polkadot Bulletin chain; select a testnet with `--env`, or point the configuration at your own network before relying on it elsewhere.
+This is reference and proof-of-concept tooling for the dotNS protocol, intended for reference and experimentation. Unless a specific release states otherwise, it has not received a full security audit; see [SECURITY.md](./SECURITY.md) for the security status and disclosure process. The defaults target Polkadot Hub and the Polkadot Bulletin chain; select a testnet with `--env`, or pass your own network's stack descriptor with `--stack` before relying on it elsewhere.
 
 ## Scope
 
@@ -69,7 +69,7 @@ This repository consumes ABIs published from the dotNS contracts repository as r
 
 This is required for reproducibility: a given `dotns-sdk` commit should be able to target a specific contracts release without requiring a developer to compile contracts locally or infer which artefact set is current.
 
-ABIs are treated as generated inputs and must not be edited by hand. Updates are performed by `scripts/sync-abis.mjs`, which fetches a specific contracts release tag and writes the results into `packages/cli/abis/`. Consumers across languages must read from the same canonical ABI bundle.
+ABIs are treated as generated inputs and must not be edited by hand. Updates are performed by `bun run sync:abis <tag>`, which fetches that contracts release and writes the results into `packages/cli/abis/`, together with `abis-version.json`: the release tag and the SHA-256 of each ABI. Installs and builds never change the ABIs, so a CLI release is defined by its tagged commit; CI runs `bun run check:abis` to confirm the committed ABIs match their pin. Consumers across languages must read from the same canonical ABI bundle.
 
 ## Development (TypeScript)
 

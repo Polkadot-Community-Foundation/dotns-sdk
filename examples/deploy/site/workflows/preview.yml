@@ -46,7 +46,7 @@ jobs:
       register-base: true
       max-retries: 5
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
 
   deploy-production:
     name: Deploy Production
@@ -58,7 +58,7 @@ jobs:
       artifact-name: site
       mode: production
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
 
   comment:
     name: Comment on PR

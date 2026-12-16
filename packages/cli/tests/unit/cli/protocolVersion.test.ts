@@ -3,11 +3,13 @@ import {
   checkProtocolVersion,
   isSupportedProtocolVersion,
   readProtocolVersion,
+  runsProtocolAtLeast,
   SUPPORTED_PROTOCOL_VERSIONS,
   UnsupportedProtocolVersionError,
 } from "../../../src/core/protocolVersion";
 import * as realContext from "../../../src/core/context";
 import { assertSupportedProtocolVersion, enforceProtocolVersion } from "../../../src/cli/context";
+import { DOTNS_ENVIRONMENTS } from "../../../src/utils/environments";
 import { ENV } from "../../../src/cli/env";
 import type { ReviveClientWrapper } from "../../../src/client/polkadotClient";
 
@@ -27,7 +29,15 @@ describe("isSupportedProtocolVersion", () => {
   });
 
   test("only an exact match is supported", () => {
-    for (const declared of ["1.0.1", "0.9.0", "1.1.1", "2.0.0", "2.0.0-rc.1", "1.1.0+build.7"]) {
+    for (const declared of [
+      "0.8.0",
+      "1.0.1",
+      "1.1.1",
+      "2.0.0",
+      "2.0.2",
+      "2.0.1-rc.1",
+      "1.1.0+build.7",
+    ]) {
       expect(isSupportedProtocolVersion(declared)).toBe(false);
     }
   });
@@ -40,9 +50,9 @@ describe("isSupportedProtocolVersion", () => {
 
 describe("UnsupportedProtocolVersionError", () => {
   test("names the declared release and the supported ones", () => {
-    const error = new UnsupportedProtocolVersionError("2.0.0");
-    expect(error.declared).toBe("2.0.0");
-    expect(error.message).toContain("it runs dotNS protocol 2.0.0");
+    const error = new UnsupportedProtocolVersionError("3.0.0");
+    expect(error.declared).toBe("3.0.0");
+    expect(error.message).toContain("it runs dotNS protocol 3.0.0");
     for (const version of SUPPORTED_PROTOCOL_VERSIONS) expect(error.message).toContain(version);
   });
 
@@ -77,7 +87,7 @@ describe("enforceProtocolVersion", () => {
         },
       },
     ) as ReviveClientWrapper;
-    await enforceProtocolVersion(untouchable, "unused", "paseo-v2");
+    await enforceProtocolVersion(untouchable, "unused", DOTNS_ENVIRONMENTS["paseo-v2"]);
   });
 });
 
@@ -149,10 +159,38 @@ describe("checkProtocolVersion", () => {
   });
 });
 
+describe("runsProtocolAtLeast", () => {
+  test("compares a supported release with the minimum", async () => {
+    expect(await runsProtocolAtLeast(contextDeclaring("2.0.1"), "2.0.1")).toBe(true);
+    expect(await runsProtocolAtLeast(contextDeclaring("1.1.0"), "2.0.1")).toBe(false);
+    expect(await runsProtocolAtLeast(contextDeclaring("2.0.1"), "1.1.0")).toBe(true);
+    expect(await runsProtocolAtLeast(contextDeclaring("1.0.0"), "1.1.0")).toBe(false);
+  });
+
+  test("says that skipping the version check does not cover it", async () => {
+    process.env[ENV.SKIP_VERSION_CHECK] = "1";
+    const error = await runsProtocolAtLeast(contextDeclaring("2.0.2"), "2.0.1").catch((e) => e);
+    expect(error).toBeInstanceOf(UnsupportedProtocolVersionError);
+    expect(error.message).toContain("even when the version check is skipped");
+  });
+
+  test("refuses a network that declares no release or an unsupported one", async () => {
+    for (const declared of ["", "0.8.0", "2.0.1-rc.1", "3.0.0"]) {
+      await expect(runsProtocolAtLeast(contextDeclaring(declared), "2.0.1")).rejects.toBeInstanceOf(
+        UnsupportedProtocolVersionError,
+      );
+    }
+  });
+});
+
 describe("assertSupportedProtocolVersion", () => {
   test("names the CLI escape hatch, which core leaves out", async () => {
     declared = "0.7.0";
-    const error = await assertSupportedProtocolVersion(wrapper, ORIGIN, "paseo-v2").catch((e) => e);
+    const error = await assertSupportedProtocolVersion(
+      wrapper,
+      ORIGIN,
+      DOTNS_ENVIRONMENTS["paseo-v2"],
+    ).catch((e) => e);
     expect(error).toBeInstanceOf(UnsupportedProtocolVersionError);
     expect(error.message).toContain(`Set ${ENV.SKIP_VERSION_CHECK}=1`);
     expect(new UnsupportedProtocolVersionError("0.7.0").message).not.toContain(

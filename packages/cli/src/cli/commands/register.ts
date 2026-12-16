@@ -6,7 +6,9 @@ import {
   classifyDomainName,
   tryClassifyDomainName,
   ensureDomainNotRegistered,
-  generateCommitment,
+  ensureNotGranted,
+  NameGrantedError,
+  commitRegistration,
   submitCommitment,
   waitForMinimumCommitmentAge,
   getPriceAndValidateEligibility,
@@ -17,6 +19,8 @@ import {
   ensureLabelStoreReady,
   readCommitmentStatus,
   readDomainOwner,
+  type GenerateCommitmentOptions,
+  type GeneratedCommitment,
   type RegistrationResult,
 } from "../../commands/register";
 import { isNameGrantedTo } from "../../commands/accountChecks";
@@ -34,6 +38,7 @@ import {
   deleteCommitmentRecord,
   decryptCommitmentSecret,
   resolveManifestCredential,
+  UnrevealableCommitmentError,
   type CommitmentRecord,
 } from "../../commands/registrationManifest";
 import {
@@ -53,20 +58,18 @@ import { step, stepStart, stepOk, printCommandHeader } from "../ui";
 import { buildDotnsContext, prepareAssetHubContext } from "../context";
 import { formatDomainName, normaliseName, readCurrentPricingVersion } from "../../core/naming";
 import { makeOnStatus } from "../txStatus";
+import { runsProtocolAtLeast } from "../../core/protocolVersion";
 import type { DotnsContext } from "../../core/context";
 import { prepareReadOnlyContext } from "./lookup";
-import { generateRandomLabel } from "../labels";
 import { resolveTransferRecipient, transferName } from "../transfer";
 
-// A cached commitment that can no longer be revealed: its preimage predates the
-// pricing fields, or the cost-model version has rotated since it was committed.
-// Distinct from an unexpected failure (RPC, decrypt), so a batch resume can skip
-// exactly this case and surface everything else.
-export class UnrevealableCommitmentError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = "UnrevealableCommitmentError";
-  }
+// Where the price of a name registered for someone else goes: from dotNS 2.0.1 it is the
+// owner's refundable deposit, before that it goes to the protocol fee pot.
+export async function describeCrossPayment(ctx: DotnsContext): Promise<string> {
+  const paidInto = (await runsProtocolAtLeast(ctx, "2.0.1"))
+    ? "the owner's refundable deposit"
+    : "the protocol fee pot";
+  return `caller pays the price into ${paidInto}; owner receives the name`;
 }
 
 type PersistContext = {
@@ -82,13 +85,6 @@ type RegistrationSession = {
   caller: Address;
   nativeTokenDecimals: number;
 };
-
-function requireEnvironment(environment: string | undefined): string {
-  if (!environment) {
-    throw new Error("Could not resolve the dotNS environment for this command.");
-  }
-  return environment;
-}
 
 function buildSession(
   context: Awaited<ReturnType<typeof prepareAssetHubContext>>,
@@ -234,6 +230,10 @@ export async function executeRegistration(
     return executeSubnameRegistration(options);
   }
 
+  if (!options.name) {
+    throw new Error("Missing domain label: use --name <label>");
+  }
+
   const transferDestination = resolveTransferDestination(options);
 
   if (transferDestination && !isValidTransferDestination(transferDestination)) {
@@ -266,9 +266,7 @@ export async function executeRegistration(
   const { evmAddress } = context;
   const session = buildSession(context, "Register");
 
-  const label = options.name
-    ? await normaliseName(session.ctx, options.name)
-    : generateRandomLabel(ProofOfPersonhoodStatus.NoStatus);
+  const label = await normaliseName(session.ctx, options.name);
   const domain = await formatDomainName(session.ctx, label);
 
   let ownerEvmAddress: Address = evmAddress;
@@ -290,8 +288,7 @@ export async function executeRegistration(
   console.log(chalk.gray("  Owner:     ") + chalk.white(ownerEvmAddress));
   if (crossPayer) {
     console.log(
-      chalk.gray("  Note:      ") +
-        chalk.yellow("caller pays the price into the protocol fee pot; owner receives the name"),
+      chalk.gray("  Note:      ") + chalk.yellow(await describeCrossPayment(session.ctx)),
     );
   }
   console.log(
@@ -304,7 +301,7 @@ export async function executeRegistration(
     throw new Error("Could not resolve a credential for the registration retry cache.");
   }
   const persistContext: PersistContext = {
-    env: requireEnvironment(context.environment),
+    env: context.environment.id,
     caller: evmAddress as Address,
     credential,
   };
@@ -613,17 +610,11 @@ async function executeGovernanceRegistration(
 
   await step("Checking availability", async () => ensureDomainNotRegistered(session.ctx, label));
 
-  const { commitment, registration, secret } = await step("Generating commitment", async () =>
-    generateCommitment(session.ctx, label, {
-      owner: session.caller,
-      includeReverse: true,
-      governance: true,
-    }),
-  );
-  console.log(chalk.gray("  commitment: ") + chalk.blue(commitment));
-  console.log(chalk.gray("  secret:     ") + chalk.yellow(redactSecret(secret)));
-
-  await step("Submitting commitment", async () => submitCommitment(session.ctx, commitment));
+  const { commitment, registration, secret } = await commitAtCurrentPricing(session, label, {
+    owner: session.caller,
+    includeReverse: true,
+    governance: true,
+  });
 
   persistCommitment(persistContext, {
     label,
@@ -657,6 +648,30 @@ async function executeGovernanceRegistration(
   if (transferDestination) {
     await replayTransfer(session, label, transferDestination);
   }
+}
+
+// Commits a registration, printing each commitment before it is submitted, and commits again
+// when the pricing version rotated in between (see commitRegistration).
+async function commitAtCurrentPricing(
+  session: RegistrationSession,
+  label: string,
+  opts: GenerateCommitmentOptions,
+): Promise<GeneratedCommitment> {
+  return step("Submitting commitment", async () =>
+    commitRegistration(session.ctx, label, opts, {
+      onGenerated: ({ commitment, secret }) => {
+        console.log(chalk.gray("  commitment: ") + chalk.blue(commitment));
+        console.log(chalk.gray("  secret:     ") + chalk.yellow(redactSecret(secret)));
+      },
+      onPricingRotated: (sealed, stamped) => {
+        console.log(
+          chalk.yellow(
+            `  ⚠ Pricing version moved from ${sealed} to ${stamped} while committing; committing again`,
+          ),
+        );
+      },
+    }),
+  );
 }
 
 // The name is registered and its ownership verified before this runs, so a
@@ -705,17 +720,12 @@ async function executeRegularRegistration(
   await step("Classifying name", async () => classifyDomainName(session.ctx, label));
 
   await step("Checking availability", async () => ensureDomainNotRegistered(session.ctx, label));
+  await step("Checking grants", async () => ensureNotGranted(session.ctx, label, ownerEvmAddress));
 
-  const { commitment, registration, secret } = await step("Generating commitment", async () =>
-    generateCommitment(session.ctx, label, {
-      owner: ownerEvmAddress,
-      includeReverse: enableReverseRecord,
-    }),
-  );
-  console.log(chalk.gray("  commitment: ") + chalk.blue(commitment));
-  console.log(chalk.gray("  secret:     ") + chalk.yellow(redactSecret(secret)));
-
-  await step("Submitting commitment", async () => submitCommitment(session.ctx, commitment));
+  const { commitment, registration, secret } = await commitAtCurrentPricing(session, label, {
+    owner: ownerEvmAddress,
+    includeReverse: enableReverseRecord,
+  });
 
   persistCommitment(persistContext, {
     label,
@@ -764,20 +774,13 @@ async function resumeRegistration(
   const session = buildSession(context, "Register");
   const { label } = record;
   const persistContext: PersistContext = {
-    env: requireEnvironment(context.environment),
+    env: context.environment.id,
     caller: session.caller,
     credential,
   };
 
   const domain = await formatDomainName(session.ctx, label);
   printCommandHeader("Resuming", domain);
-
-  if (record.pricingVersion == null || record.maxPrice == null) {
-    throw new UnrevealableCommitmentError(
-      `Cached commitment for ${label} predates pricing binding and can no longer be revealed. ` +
-        `Discard it with \`dotns register clear ${label} --discard\` and register again.`,
-    );
-  }
 
   const registration: DomainRegistration = {
     label,
@@ -802,6 +805,17 @@ async function resumeRegistration(
       caller: session.caller,
       owner: record.owner,
     };
+  }
+
+  if (!record.governance) {
+    // A name granted after the commit can no longer be revealed on the paid path.
+    await step("Checking grants", async () =>
+      ensureNotGranted(session.ctx, label, record.owner).catch((error) => {
+        throw error instanceof NameGrantedError
+          ? new UnrevealableCommitmentError(error.message)
+          : error;
+      }),
+    );
   }
 
   const status = await step("Reading commitment status", async () =>
@@ -886,7 +900,7 @@ export async function executeRetry(
   const context = await prepareAssetHubContext(options);
   const credential = requireManifestCredential(context, options);
   const caller = context.evmAddress as Address;
-  const env = requireEnvironment(context.environment);
+  const env = context.environment.id;
 
   const record = options.name
     ? findCommitmentRecord(env, caller, options.name)
@@ -944,7 +958,7 @@ export async function executeClear(
   const context = await prepareAssetHubContext(options);
   const session = buildSession(context, "Register");
   const caller = context.evmAddress as Address;
-  const env = requireEnvironment(context.environment);
+  const env = context.environment.id;
 
   const records = loadCommitmentRecordsForClear(env, caller, options.name);
 
@@ -1006,8 +1020,8 @@ export async function executeClear(
   }
 
   const credential = requireManifestCredential(context, options);
-  // Resume each record independently: one unrevealable record (for example a legacy
-  // commitment that predates pricing binding) must not abort the others in the batch.
+  // Resume each record independently: one unrevealable record (for example one whose
+  // fields no longer match their sealed copy) must not abort the others in the batch.
   // Only that expected case is swallowed; any other error (RPC, decrypt, chain) is
   // unexpected and propagates.
   for (const record of pending) {
@@ -1016,6 +1030,7 @@ export async function executeClear(
       summary.resumed.push(record.label);
     } catch (error) {
       if (!(error instanceof UnrevealableCommitmentError)) throw error;
+      console.warn(chalk.yellow(`  ⚠ ${error.message}`));
       summary.failed.push(record.label);
     }
   }
@@ -1049,7 +1064,7 @@ export async function executeList(
 ): Promise<ListSummary> {
   const context = await prepareReadOnlyContext(options, { reportsOnCaller: true });
   const caller = context.evmAddress as Address;
-  const env = requireEnvironment(context.environment);
+  const env = context.environment.id;
   const ctx = buildDotnsContext(
     { ...context, substrateAddress: context.account.address, signer: undefined } as any,
     { onStatus: makeOnStatus(undefined, "Register") },

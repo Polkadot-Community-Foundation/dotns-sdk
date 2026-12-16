@@ -1,8 +1,10 @@
 import { printCommandHeader } from "../ui";
+import { runsProtocolAtLeast } from "../../core/protocolVersion";
 import { Command } from "commander";
 import chalk from "chalk";
 import ora from "ora";
 import type { Address } from "viem";
+import type { DotnsContext } from "../../core/context";
 import {
   getEscrowPosition,
   listEscrowPositions,
@@ -25,6 +27,8 @@ import {
 import { formatPositionsTable, formatRefundEntryLine } from "../views/escrow";
 import { listStoreNames } from "../../commands/storeManagement";
 import { resolveTransferRecipient } from "../transfer";
+import { getNameDelegate } from "../../commands/delegate";
+import { isSameEvmAddress } from "../../utils/address";
 import { addAuthOptions } from "./authOptions";
 import { prepareContext, buildDotnsContext, buildReadOnlyDotnsContext } from "../context";
 import { prepareReadOnlyContext } from "./lookup";
@@ -68,6 +72,16 @@ function parsePositiveBigInt(value: string, label: string): bigint {
     throw new Error(`${label} must be a non-negative decimal integer`);
   }
   return BigInt(value.trim());
+}
+
+// The warning `escrow release` prints when the escrow clears the name as it takes custody,
+// which it does from dotNS 2.0.1; null before that.
+export async function releaseClearingWarning(
+  ctx: DotnsContext,
+  name: string,
+): Promise<string | null> {
+  if (!(await runsProtocolAtLeast(ctx, "2.0.1"))) return null;
+  return `⚠  Releasing ${name} clears its records and subnames (address, contenthash, text records and every subname under it); redeeming does not restore them.`;
 }
 
 export function attachEscrowCommands(root: Command) {
@@ -262,11 +276,32 @@ export function attachEscrowCommands(root: Command) {
           onStatus: makeOnStatus(spinner, "Escrow"),
         });
 
+        // Only informs the warning below: a name without a token reverts here, and
+        // releaseName's preflight then reports why it cannot be released.
+        const delegate = await maybeQuiet(jsonOutput, () =>
+          getNameDelegate(ctx, name).catch(() => null),
+        );
+        if (
+          !jsonOutput &&
+          delegate &&
+          !isSameEvmAddress(delegate, ctx.contracts.DOTNS_NAME_ESCROW)
+        ) {
+          console.error(
+            chalk.yellow(
+              `⚠  ${name} has a records delegate (${delegate}); releasing it to the escrow removes that delegation.`,
+            ),
+          );
+        }
+
+        const clearingWarning = await maybeQuiet(jsonOutput, () =>
+          releaseClearingWarning(ctx, name),
+        );
+        if (!jsonOutput && clearingWarning) console.error(chalk.yellow(clearingWarning));
+
         const result = await maybeQuiet(jsonOutput, () => releaseName(ctx, name));
 
         if (!emitJsonResult(jsonOutput, result)) {
-          console.log(chalk.gray("  approve tx: ") + chalk.blue(result.approveTxHash));
-          console.log(chalk.gray("  release tx: ") + chalk.blue(result.releaseTxHash));
+          console.log(chalk.gray("  tx: ") + chalk.blue(result.txHash));
           console.log(chalk.green("\n✓ Complete\n"));
         }
         process.exit(0);

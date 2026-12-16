@@ -59,7 +59,7 @@ jobs:
       register-base: true
       skip-cache: ${{ inputs.skip-cache || false }}
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
 
   deploy-production:
     name: Deploy Production
@@ -72,4 +72,4 @@ jobs:
       mode: production
       skip-cache: ${{ inputs.skip-cache || false }}
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}

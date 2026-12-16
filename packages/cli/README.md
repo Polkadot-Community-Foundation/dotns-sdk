@@ -25,7 +25,7 @@ npm install -g @polkadot-community-foundation/dotns-cli
 
 </details>
 
-Verify:
+Requires Node 22.3 or later, or Bun. Verify:
 
 ```bash
 dotns --version
@@ -47,8 +47,8 @@ the shared public dev account; configure one of these methods before registering
 delegating, publishing, or changing records:
 
 ```bash
-# Keystore
-dotns --keystore-path ./keystore --password test-password --account default <command>
+# Keystore (prompts for its password, or reads DOTNS_KEYSTORE_PASSWORD)
+dotns --keystore-path ./keystore --account default <command>
 
 # Mnemonic
 dotns --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk" <command>
@@ -61,7 +61,8 @@ Set environment variables to simplify usage:
 
 ```bash
 export DOTNS_KEYSTORE_PATH=./keystore
-export DOTNS_KEYSTORE_PASSWORD=test-password
+# Reads the password without echoing it or saving it in shell history
+read -rs DOTNS_KEYSTORE_PASSWORD && export DOTNS_KEYSTORE_PASSWORD
 
 # Then simply use --account
 dotns register domain --account karim --name coolname42
@@ -90,14 +91,15 @@ let ambient `DOTNS_MNEMONIC` / `DOTNS_KEY_URI` shadow the selected account. With
 env auth is used before the default keystore.
 
 New keystore passwords supplied interactively, with `--password`, or with
-`DOTNS_KEYSTORE_PASSWORD` must be at least 6 characters. Decryption remains compatible with
-existing keystores.
+`DOTNS_KEYSTORE_PASSWORD` must be at least 12 characters. Decryption remains compatible with
+existing keystores. `--password` puts the password in shell history and the process list, so the
+CLI warns when it is used; prefer the prompt or `DOTNS_KEYSTORE_PASSWORD`.
 
 ### Mobile wallet signer (QR)
 
 > **Experimental:** the QR mobile-wallet signer is still in development and the CLI prints a warning
 > when it is used. The wallet must be on the same People-chain network as the pairing relay (see
-> `--qr-people-rpc`), which defaults to the relay of the selected environment.
+> `--qr-people-rpc`), which defaults to the People chain of the selected network.
 
 Instead of a local key, pair a Polkadot mobile wallet over a QR code with `--signer qr` (or
 `DOTNS_SIGNER=qr`). The CLI prints a QR code, you scan it with the app, and every transaction is
@@ -125,33 +127,33 @@ registering or transferring. The wallet pairs under a single product id (default
 also seeds the signing account; override it with `--qr-app-id` / `DOTNS_QR_APP_ID`.
 
 Pairing rendezvous happens on a People-chain relay, and the CLI and the wallet must be on the same
-one or the wallet's response never arrives and pairing hangs. By default the CLI uses the relay of
-the selected environment: `devnet` (People 1004) on `devnet`, `paseo` on `paseo-v2`, `polkadot` on
-`polkadot`, `preview` on `previewnet`. Select another to match the wallet's network with
-`--qr-people-rpc` / `DOTNS_QR_PEOPLE_RPC`: `polkadot`, `paseo`, `devnet`, `preview`, `stable`, or a
-comma-separated list of `wss` URLs. Set `DOTNS_QR_DEBUG=1` to print the verbose
-pairing handshake trace when diagnosing a stuck pairing.
+one or the wallet's response never arrives and pairing hangs. By default the CLI uses the People
+chain endpoints of the selected network's stack. Select another to match the wallet's network with
+`--qr-people-rpc` / `DOTNS_QR_PEOPLE_RPC`: any `--env` value, such as `polkadot`, `paseo` or `preview`
+(the People chain of that stack), or a comma-separated list of `wss` URLs.
+Set `DOTNS_QR_DEBUG=1` to print the verbose pairing handshake trace when diagnosing a stuck pairing.
 
 ## Environment Variables
 
-| Variable                    | Description                                                        |
-| --------------------------- | ------------------------------------------------------------------ |
-| `DOTNS_ENV`                 | `devnet` (default), `polkadot`, `paseo-v2` or `previewnet`         |
-| `DOTNS_KEYSTORE_PATH`       | Path to keystore directory                                         |
-| `DOTNS_KEYSTORE_PASSWORD`   | Keystore password                                                  |
-| `DOTNS_RPC`                 | Asset Hub RPC endpoint                                             |
-| `DOTNS_BULLETIN_RPC`        | Bulletin chain RPC endpoint                                        |
-| `DOTNS_SKIP_CHAIN_CHECK`    | Set to `1` to skip the genesis check after connecting              |
-| `DOTNS_SKIP_VERSION_CHECK`  | Set to `1` to skip the dotNS protocol version check                |
-| `DOTNS_COMMITMENT_BUFFER`   | Extra seconds to wait after the minimum commitment age (default 6) |
-| `DOTNS_REGISTRATION_DIR`    | Directory for saved registration commitments                       |
-| `DOTNS_UPLOAD_MANIFEST_DIR` | Directory for bulletin upload manifests                            |
-| `DOTNS_MNEMONIC`            | BIP39 mnemonic phrase                                              |
-| `DOTNS_KEY_URI`             | Substrate key URI                                                  |
-| `DOTNS_SIGNER`              | Signer backend: `keystore` (default) or `qr`                       |
-| `DOTNS_QR_APP_ID`           | Product id for QR pairing (default `dotns.dot`)                    |
-| `DOTNS_QR_PEOPLE_RPC`       | QR relay stage (see above) or wss URLs                             |
-| `DOTNS_QR_DEBUG`            | Set to print the verbose QR pairing trace                          |
+| Variable                    | Description                                                           |
+| --------------------------- | --------------------------------------------------------------------- |
+| `DOTNS_ENV`                 | dotNS environment: `polkadot` (default), `paseo-v2`, `previewnet`     |
+| `DOTNS_STACK`               | Stack link, descriptor URL or file to use instead of `DOTNS_ENV`      |
+| `DOTNS_KEYSTORE_PATH`       | Path to keystore directory                                            |
+| `DOTNS_KEYSTORE_PASSWORD`   | Keystore password                                                     |
+| `DOTNS_RPC`                 | Asset Hub RPC endpoint                                                |
+| `DOTNS_BULLETIN_RPC`        | Bulletin chain RPC endpoint                                           |
+| `DOTNS_SKIP_CHAIN_CHECK`    | Set to `1` to skip the genesis check after connecting                 |
+| `DOTNS_SKIP_VERSION_CHECK`  | Set to `1` to skip the dotNS protocol version check                   |
+| `DOTNS_COMMITMENT_BUFFER`   | Extra seconds to wait after the minimum commitment age (default 6)    |
+| `DOTNS_REGISTRATION_DIR`    | Directory for saved registration commitments                          |
+| `DOTNS_UPLOAD_MANIFEST_DIR` | Directory for bulletin upload manifests                               |
+| `DOTNS_MNEMONIC`            | BIP39 mnemonic phrase                                                 |
+| `DOTNS_KEY_URI`             | Substrate key URI                                                     |
+| `DOTNS_SIGNER`              | Signer backend: `keystore` (default) or `qr`                          |
+| `DOTNS_QR_APP_ID`           | Product id for QR pairing (default `dotns.dot`)                       |
+| `DOTNS_QR_PEOPLE_RPC`       | QR relay: an `--env` value (`polkadot`/`paseo`/`preview`) or wss URLs |
+| `DOTNS_QR_DEBUG`            | Set to print the verbose QR pairing trace                             |
 
 Select an environment with either an environment variable or a per-command option:
 
@@ -167,15 +169,58 @@ dotns account is-mapped 5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY
 dotns --env polkadot lookup name alice
 ```
 
-`--network` is an alias of `--env`, and each environment also accepts aliases (for example `dev` for `devnet`, `mainnet` for `polkadot`). `--rpc` still overrides the endpoint URL, but it does not change the selected dotNS contract addresses. Use `--env`/`DOTNS_ENV` to select the dotNS deployment.
+`--network` is an alias of `--env`, and each environment also accepts aliases (for example `preview` for `previewnet`, `mainnet` for `polkadot`, `paseo-next-v2` for `paseo-v2`). `--rpc` still overrides the endpoint URL, but it does not change the selected dotNS contract addresses. Use `--env`/`DOTNS_ENV` to select the dotNS deployment.
+
+### Network stacks
+
+Each environment runs from a signed [Trinity stack descriptor](https://github.com/paritytech/trinity-user-agents/blob/main/docs/rfcs/trinity-stack-descriptor.md)
+bundled with the CLI: `polkadot`, `paseo-v2` (the `paseo-next-v2` stack) and `previewnet`. The
+stack provides the Asset Hub, Bulletin and People chain endpoints and genesis hashes, the IPFS and
+web gateways, the block explorer and the dotNS contract addresses. Commands never fetch a bundled
+stack; a new CLI release carries the newer copies.
+
+`bulletin upload` verifies an upload over P2P by dialing the `/ws` and `/wss` boot nodes of the
+stack's Bulletin light spec, fetched once per run and checked against its `sha256` and the Bulletin
+chain's genesis hash. When the stack does not have a light spec, the fetch fails, a check fails or
+none of the boot nodes is `/ws` or `/wss`, P2P verification fails, the CLI prints the reason, and
+the upload is checked through the IPFS gateways instead.
+On `paseo-v2`, `bulletin upload` and `bulletin history` print each CID's preview link in the dotNS
+app, `https://dotns.paseo.li/#/preview/…`. Other networks, and a stack passed with `--stack`, have
+no known deployment of the app, so they print no link.
+
+`--stack` (or `DOTNS_STACK`) replaces the whole stack for one run. It takes a `polkadotapp://stack`
+link, which is fetched and checked against the link's key, a descriptor URL, or a descriptor file:
+
+```bash
+dotns lookup name alice --stack 'polkadotapp://stack?key=0x…&url=https%3A%2F%2F…'
+dotns lookup name alice --stack ./local-stack.json
+```
+
+A descriptor URL or file is used as is, without a signature check; pass the link to have it
+verified. A document signed with a bundled stack's key runs as that environment, and is rejected
+when it is older than the bundled copy. Any other stack runs under its descriptor id with a suffix
+derived from the stack, so it never shares saved registrations with a bundled environment.
+
+Nothing is cached, so each run with a link fetches it again. A stack that lacks the Asset Hub chain
+or a dotNS contract address (`STACK_REQUIREMENTS`) is rejected before the command runs, listing the
+missing fields. A stack without a Bulletin or People chain runs the other commands, and a command
+that uses one fails naming the missing chain. Without an `ipfs-gateway`, uploads are verified over
+P2P only. `--stack` cannot be combined with `--env`; a flag takes precedence over `DOTNS_STACK` and
+`DOTNS_ENV`.
+
+A stack past its `expiresAt` stops the command, and one past its `validUntil` prints a warning on
+stderr, also under `--json`. For a bundled copy, both messages carry the stack's published link. When a
+chain reports a genesis that no bundled stack lists, as after a chain restart, the error also
+prints that link, so the run can be repeated with `--stack '<link>'` until a CLI release carries
+the new copy.
 
 ## Programmatic SDK
 
 The operations the CLI runs are exported from `@polkadot-community-foundation/dotns-cli/core` as typed functions you can
 call from your own TypeScript. You build a context with a chain client, an SS58 origin, and a
 `PolkadotSigner` you supply; every operation takes that context. There is no raw-contract surface:
-addresses come from `DOTNS_ENVIRONMENTS[id].contracts` and the ABI is applied internally, so callers
-never pass an ABI, address, or calldata.
+addresses come from `DOTNS_ENVIRONMENTS[id].contracts`, read from the bundled stacks, and the ABI is
+applied internally, so callers never pass an ABI, address, or calldata.
 
 ```ts
 import { createClient } from "polkadot-api";
@@ -183,6 +228,7 @@ import { getWsProvider } from "polkadot-api/ws-provider/node";
 import { paseo } from "@polkadot-api/descriptors";
 import {
   createDotnsContext,
+  DOTNS_ENVIRONMENTS,
   getChainTokenInfo,
   ReviveClientWrapper,
   registerName,
@@ -193,7 +239,7 @@ import {
   transferName,
 } from "@polkadot-community-foundation/dotns-cli/core";
 
-const client = createClient(getWsProvider("wss://asset-hub-paseo-rpc.n.dwellir.com"));
+const client = createClient(getWsProvider(DOTNS_ENVIRONMENTS["paseo-v2"].rpc));
 // Token decimals and symbol come from the chain, so deposit caps and amounts match it.
 const clientWrapper = new ReviveClientWrapper(
   client.getTypedApi(paseo),
@@ -217,6 +263,28 @@ await transferName(ctx, "aliceweb3", recipient);
 `paseo` comes from descriptors generated for the target chain; outside this repository, generate
 your own with `papi add`.
 
+To run on another stack, load it with `loadDotnsStack`, which takes the same link, URL or file as
+`--stack`, connect to its Asset Hub and pass it as `environment`. The SDK does not check which
+chain the client is connected to: compare the chain's genesis hash with `environment.genesisHash`
+before using the context, or the stack's contract addresses are read on another chain.
+`createDotnsContext` throws `StackExpiredError` for a stack past its `expiresAt`, and
+`checkStackCurrent` reports a stack past its `validUntil` as `stale`, with the published link of a
+bundled copy:
+
+```ts
+const environment = await loadDotnsStack("polkadotapp://stack?key=0x…&url=https%3A%2F%2F…");
+const client = createClient(getWsProvider(environment.rpc));
+const { genesisHash } = await client.getChainSpecData();
+if (genesisHash.toLowerCase() !== environment.genesisHash.toLowerCase()) {
+  throw new Error(`${environment.rpc} is not the Asset Hub of ${environment.label}`);
+}
+const clientWrapper = new ReviveClientWrapper(
+  client.getTypedApi(paseo),
+  await getChainTokenInfo(client),
+);
+const ctx = createDotnsContext({ clientWrapper, origin, signer, environment });
+```
+
 The SDK does not check the network's dotNS protocol version on its own: call
 `checkProtocolVersion(ctx)` once after creating the context. It returns the declared release, or
 throws `UnsupportedProtocolVersionError` when the network declares one this SDK does not support.
@@ -235,29 +303,29 @@ All registration commands require authentication.
 
 ```bash
 # Register a NoStatus name (base ≥ 9, open to all)
-dotns --password test-password register domain --account default --name coolwebsite
+dotns register domain --account default --name coolwebsite
 
 # A device name is `stem.NN`, issued by the dotNS gateway pallet and not registrable here.
 
 # Register a name in the personhood band (base 6-8; needs personhood and the short-name switch on)
-dotns --password test-password register domain --account default --name premium
+dotns register domain --account default --name premium
 
 # Reserved registration: needs a whitelist grant binding the name to the owner (check it
 # with `account grant`), or a Root origin. Without a grant only a base ≤ 5 is accepted; a
 # grant covers any name it names. `governance propose` asks OpenGov for one.
-dotns --password test-password register domain --account default --name short --governance
+dotns register domain --account default --name short --governance
 
 # Register for another owner
-dotns --password test-password register domain --account default --name coolwebsite --owner 0x000000000000000000000000000000000000dEaD
+dotns register domain --account default --name coolwebsite --owner 0x000000000000000000000000000000000000dEaD
 
 # Register and transfer
-dotns --password test-password register domain --account default --name coolwebsite --transfer --to 0x000000000000000000000000000000000000dEaD
+dotns register domain --account default --name coolwebsite --transfer --to 0x000000000000000000000000000000000000dEaD
 
 # With reverse record (set only when the account has no primary name yet; not combinable with --owner)
-dotns --password test-password register domain --account default --name coolwebsite --reverse
+dotns register domain --account default --name coolwebsite --reverse
 
 # Auto-retry on failure, resuming from the cached commitment (here, up to 3 times)
-dotns --password test-password register domain --account default --name coolwebsite --retry 3
+dotns register domain --account default --name coolwebsite --retry 3
 ```
 
 ### Governance grants
@@ -301,25 +369,27 @@ minimum commitment age the reveal completes the mint. If the reveal is interrupt
 (crash, network drop, closed terminal), the commitment is cached locally so it can be
 resumed. The reveal secret is encrypted at rest with your
 credential (keystore password, CLI/env mnemonic, or CLI/env key URI); the rest of the record is
-plaintext so it can be listed and cleared without unlocking.
+plaintext so it can be listed and cleared without unlocking. A copy of the fields a resume acts
+on (owner, price ceiling, transfer destination and the rest) is sealed with the secret, and
+`register retry` refuses a record whose plaintext fields no longer match it.
 
 Records live under `~/.dotns/registrations/` (override with `DOTNS_REGISTRATION_DIR`).
 
 ```bash
 # Resume the most recent interrupted registration
-dotns --password test-password register retry --account default
+dotns register retry --account default
 
 # Resume a specific cached commitment by name
-dotns --password test-password register retry coolname42 --account default
+dotns register retry coolname42 --account default
 
 # List cached commitments and their on-chain status
 dotns register list
 
 # Review cached commitments: purges completed ones, then prompts for any pending
-dotns --password test-password register clear --account default
+dotns register clear --account default
 
 # Review one cached commitment by name
-dotns --password test-password register clear coolname42 --account default
+dotns register clear coolname42 --account default
 
 # Non-interactively discard pending commitments
 dotns register clear --discard
@@ -328,10 +398,10 @@ dotns register clear --discard
 dotns register clear coolname42 --discard
 
 # Non-interactively complete pending commitments
-dotns --password test-password register clear --register --account default
+dotns register clear --register --account default
 
 # Non-interactively complete one pending commitment
-dotns --password test-password register clear coolname42 --register --account default
+dotns register clear coolname42 --register --account default
 ```
 
 Unnamed `register clear --discard` and `register clear --register` intentionally apply to every
@@ -342,13 +412,13 @@ to that one commitment.
 
 ```bash
 # Register a subname under an existing domain
-dotns --password test-password register subname --name blog --parent coolname42 --account default
+dotns register subname --name blog --parent coolname42 --account default
 
 # Register subname for a different owner
-dotns --password test-password register subname --name blog --parent coolname42 --owner 0x000000000000000000000000000000000000dEaD --account default
+dotns register subname --name blog --parent coolname42 --owner 0x000000000000000000000000000000000000dEaD --account default
 
 # Skip indexing the subname into the owner's Label Store
-dotns --password test-password register subname --name blog --parent coolname42 --no-persist --account default
+dotns register subname --name blog --parent coolname42 --no-persist --account default
 ```
 
 ### Lookup (no auth required)
@@ -405,7 +475,7 @@ dotns content view dotns
 Set requires authentication:
 
 ```bash
-dotns --password test-password content set dotns bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi --account default
+dotns content set dotns bafybeigdyrzt5sfp7udm7hu76uh7y26nf3efuylqabf3oclgtqy55fbzdi --account default
 ```
 
 ### Text Records
@@ -421,10 +491,10 @@ Set requires authentication (reads from stdin if value is omitted):
 
 ```bash
 # Set a text record
-dotns --password test-password text set alice email "alice@example.com" --account default
+dotns text set alice email "alice@example.com" --account default
 
 # Set from stdin
-echo "https://alice.dev" | dotns --password test-password text set alice url --account default
+echo "https://alice.dev" | dotns text set alice url --account default
 ```
 
 ### Personhood status
@@ -438,11 +508,11 @@ per-name grant or a Root origin; check a grant with `account grant`.
 
 ```bash
 # Status and pending names (`pop status` is an alias of `pop info`)
-dotns pop --password test-password --account default status
-dotns pop status --password test-password --account default
+dotns pop --account default status
+dotns pop status --account default
 dotns pop --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk" status
 dotns pop --key-uri //Alice status
-dotns pop --password test-password --account default info
+dotns pop --account default info
 dotns pop --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk" info
 dotns pop --key-uri //Alice info
 ```
@@ -468,7 +538,7 @@ queue is empty, `pop expire` sends no transaction. A device name's queue is its 
 dotns pop queue alice
 
 # Clear expired reservations from the front of its queue
-dotns pop expire alice --password test-password --account default
+dotns pop expire alice --account default
 ```
 
 ### Bulletin Storage
@@ -477,45 +547,45 @@ All bulletin commands require authentication.
 
 ```bash
 # Upload file
-dotns --password test-password bulletin upload ./image.png --account default
+dotns bulletin upload ./image.png --account default
 
 # Upload directory
-dotns --password test-password bulletin upload ./dist --account default
+dotns bulletin upload ./dist --account default
 
 # Upload directory with concurrency control (default 16, max 64)
-dotns --password test-password bulletin upload ./dist --concurrency 4 --account default
+dotns bulletin upload ./dist --concurrency 4 --account default
 
 # Force chunked upload for large files (streams from disk, low memory)
-dotns --password test-password bulletin upload ./large-file.zip --force-chunked --chunk-size 1048576 --account default
+dotns bulletin upload ./large-file.zip --force-chunked --chunk-size 1048576 --account default
 
 # Resume an interrupted upload
-dotns --password test-password bulletin upload ./large-file.zip --force-chunked --resume --account default
+dotns bulletin upload ./large-file.zip --force-chunked --resume --account default
 
 # Retry transient failures (default: 5, capped at 20)
-dotns --password test-password bulletin upload ./dist --max-retries 10 --account default
+dotns bulletin upload ./dist --max-retries 10 --account default
 
 # Print contenthash
-dotns --password test-password bulletin upload ./site.html --print-contenthash --account default
+dotns bulletin upload ./site.html --print-contenthash --account default
 
 # JSON output
-dotns --password test-password bulletin upload ./image.png --json --account default
+dotns bulletin upload ./image.png --json --account default
 
 # Upload profiling
-dotns --password test-password bulletin upload ./dist --profile-upload --account default
-dotns --password test-password bulletin upload ./dist --profile-upload --profile-output ./report.json --account default
+dotns bulletin upload ./dist --profile-upload --account default
+dotns bulletin upload ./dist --profile-upload --profile-output ./report.json --account default
 
 # Custom RPC
-dotns --password test-password bulletin upload ./image.png --bulletin-rpc wss://bulletin-paseo.tservices.es:8443 --account default
+dotns bulletin upload ./image.png --bulletin-rpc wss://paseo-bulletin-next-rpc.polkadot.io --account default
 
 # Skip history
-dotns --password test-password bulletin upload ./image.png --no-history --account default
+dotns bulletin upload ./image.png --no-history --account default
 ```
 
 `bulletin upload --cache` writes the uploaded CID to your on-chain Store on the selected dotNS
-Asset Hub environment. When overriding Bulletin with `--bulletin-rpc` or `DOTNS_BULLETIN_RPC`,
-also pass the matching `--env` or `DOTNS_ENV`, and, when needed, `--rpc` for the Asset Hub Store
-write. In this custom-Bulletin mode, `--env` / `DOTNS_ENV` uses that environment's configured
-Asset Hub RPC and ignores ambient `DOTNS_RPC`; pass `--rpc` to override it deliberately.
+Asset Hub environment, through `--rpc`, else `DOTNS_RPC`, else the stack's Asset Hub. When
+overriding Bulletin with `--bulletin-rpc` or `DOTNS_BULLETIN_RPC`, select the matching network with
+`--env` or `--stack`: the upload stops when the Bulletin endpoint, or the Asset Hub endpoint of the
+Store write, is not the selected network's chain.
 
 ### Bulletin History
 
@@ -584,26 +654,26 @@ dotns bulletin status 5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty
 dotns bulletin status 5FHneW46xGXgs5mUiveU4sbTyGBzmstUspZC92UhjJM694ty --json
 
 # Resolve account from keystore
-dotns --password test-password bulletin status --account default
+dotns bulletin status --account default
 ```
 
 ### Account Management
 
 ```bash
 # Store mnemonic
-dotns auth --keystore-path ./keystore --password test-password set --account default --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk"
+dotns auth --keystore-path ./keystore set --account default --mnemonic "bottom drive obey lake curtain smoke basket hold race lonely fit walk"
 
 # Store key-uri
-dotns auth --keystore-path ./keystore --password test-password set --account alice --key-uri //Alice
+dotns auth --keystore-path ./keystore set --account alice --key-uri //Alice
 
 # List stored accounts
-dotns auth --keystore-path ./keystore --password test-password list
+dotns auth --keystore-path ./keystore list
 
 # Switch default account
-dotns auth --keystore-path ./keystore --password test-password use default
+dotns auth --keystore-path ./keystore use default
 
 # Remove account
-dotns auth --keystore-path ./keystore --password test-password remove default
+dotns auth --keystore-path ./keystore remove default
 
 # Clear all credentials
 dotns auth --keystore-path ./keystore clear
@@ -619,7 +689,7 @@ dotns account address --key-uri //Alice
 dotns account info --key-uri //Alice
 
 # Map Substrate account to EVM address
-dotns --password test-password account map --account default
+dotns account map --account default
 
 # Check if address is mapped on-chain
 dotns account is-mapped 5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY
@@ -639,30 +709,30 @@ Label Store (see `store names`).
 
 ```bash
 # Claim your User Store (required once before setting values)
-dotns --password test-password store claim --account default
+dotns store claim --account default
 
 # Show Store address and deployment status
-dotns --password test-password store info --account default
+dotns store info --account default
 
 # List all values
-dotns --password test-password store list --account default
+dotns store list --account default
 
 # Get / set / delete values
-dotns --password test-password store get mykey --account default
-dotns --password test-password store set mykey "my value" --account default
-dotns --password test-password store delete mykey --account default
+dotns store get mykey --account default
+dotns store set mykey "my value" --account default
+dotns store delete mykey --account default
 
 # List the .dot names in your Label Store (second-level names only by default;
 # add --all to include subdomains), and cached CIDs
-dotns --password test-password store names --account default
-dotns --password test-password store names --all --account default
-dotns --password test-password store cids --account default
+dotns store names --account default
+dotns store names --all --account default
+dotns store cids --account default
 
 # Settle any pending names from the PoP controller into your Label Store
-dotns --password test-password store sync --account default
+dotns store sync --account default
 
 # JSON output (all subcommands)
-dotns --password test-password store info --json --account default
+dotns store info --json --account default
 ```
 
 ### Delegate
@@ -673,19 +743,19 @@ all your names. Operators may be an EVM address, SS58 address, or `.dot` label.
 
 ```bash
 # Delegate full control of one name
-dotns --password test-password delegate set coolname42 alice --account default
+dotns delegate set coolname42 alice --account default
 
 # Revoke the delegate on a name
-dotns --password test-password delegate revoke coolname42 --account default
+dotns delegate revoke coolname42 --account default
 
 # Show the current delegate for a name (no auth)
 dotns delegate status coolname42
 
 # Let an operator edit records on all your names
-dotns --password test-password delegate records alice --account default
+dotns delegate records alice --account default
 
 # Revoke record-editing access
-dotns --password test-password delegate records alice --revoke --account default
+dotns delegate records alice --revoke --account default
 
 # Show whether an operator may edit your records (no auth)
 dotns delegate records-status alice
@@ -700,7 +770,7 @@ transferring the current one away.
 
 ```bash
 # Set one of your names as the primary
-dotns --password test-password primary set coolname42 --account default
+dotns primary set coolname42 --account default
 
 # Show the primary name for an account (defaults to your own, no auth)
 dotns primary status
@@ -710,9 +780,13 @@ dotns primary status 5GrwvaEF5zXb26Fz9rcQpDWS57CtERHpNehXCPcNoHGKutQY
 ### Escrow
 
 A name you register on the public path under your own key holds a refundable deposit
-in escrow, whatever its band. A name someone else paid for holds a zero-amount position,
-and names from a whitelist grant or the gateway path hold none. Release a name to start
+in escrow, whatever its band. A name someone else paid for holds the same deposit from
+dotNS 2.0.1, and a zero-amount position before. Names from a whitelist grant or the gateway
+path hold none. Release a name to start
 its cooldown, withdraw the deposit onto the pull-payment ledger, then claim your balance.
+
+From dotNS 2.0.1, releasing also clears the name's records and subnames (address,
+contenthash, text records and every subname under it), and redeeming does not restore them.
 
 A released name stays yours to redeem until its redeem window closes (one day at launch).
 Withdrawing the deposit gives up that right, and once the window closes anyone may
@@ -736,29 +810,29 @@ which forfeits redemption; then **reclaimable** by anyone through registration.
 dotns escrow status coolwebsite
 
 # List all your positions and the total locked
-dotns --password test-password escrow positions --account default
+dotns escrow positions --account default
 
 # Show your claimable pull-payment balance
-dotns --password test-password escrow balance --account default
+dotns escrow balance --account default
 
 # Release a name to start its refund cooldown and redeem window
-dotns --password test-password escrow release coolwebsite --account default
+dotns escrow release coolwebsite --account default
 
 # Take a released name back while its redeem window is open
-dotns --password test-password escrow redeem coolwebsite --account default
+dotns escrow redeem coolwebsite --account default
 
 # After cooldown, move the released deposit onto the pull-payment ledger
-dotns --password test-password escrow withdraw coolwebsite --account default
+dotns escrow withdraw coolwebsite --account default
 
 # Drain the pull-payment balance
-dotns --password test-password escrow claim-withdrawal --account default
+dotns escrow claim-withdrawal --account default
 
 # List entries in the time-locked refund ledger
-dotns --password test-password escrow refunds list --account default
+dotns escrow refunds list --account default
 
 # Claim a refund entry (or several) once its cooldown elapses
-dotns --password test-password escrow refunds claim <entryId> --account default
-dotns --password test-password escrow refunds claim-batch <id1> <id2> --account default
+dotns escrow refunds claim <entryId> --account default
+dotns escrow refunds claim-batch <id1> <id2> --account default
 ```
 
 ## Domain Classification

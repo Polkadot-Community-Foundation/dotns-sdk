@@ -1,0 +1,97 @@
+name: Update Stacks
+
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: stacks-update
+  cancel-in-progress: false
+
+# The pull request is opened with the default token, so CI does not start on it by itself;
+# the copies are checked here before it opens.
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    name: Update stack copies
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: "1.3.14"
+          no-cache: true
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Read the values the CLI uses before the update
+        working-directory: packages/cli
+        run: bun scripts/stackValues.ts > "$RUNNER_TEMP/stack-values-before.json"
+
+      # `trinity-stack update` exits 2 when a copy changed and 1 when a stack failed; the
+      # copies that did change are written either way.
+      - name: Update stack copies
+        id: update
+        working-directory: packages/cli
+        shell: bash
+        run: |
+          set +e
+          bun run stacks:update
+          status=$?
+          set -e
+          echo "status=${status}" >> "$GITHUB_OUTPUT"
+          if [ -n "$(git status --porcelain -- .trinity)" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Prepare the pull request
+        if: steps.update.outputs.changed == 'true'
+        working-directory: packages/cli
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The release guard requires a CLI change to lead the latest release.
+          version=$(jq -r .version package.json)
+          if git rev-parse -q --verify "refs/tags/v${version}" >/dev/null; then
+            npm version patch --no-git-tag-version --no-workspaces-update >/dev/null
+          fi
+          # The guard also requires the deploy templates to call deploy.yml at that version.
+          version=$(jq -r .version package.json)
+          grep -rlE 'paritytech/dotns-sdk/\.github/workflows/deploy\.yml@' ../../examples --include='*.yml' --include='*.yaml' \
+            | xargs -r sed -i -E "s#(paritytech/dotns-sdk/\.github/workflows/deploy\.yml@)[^[:space:]\"'\`]+#\1v${version}#g"
+          bun scripts/stackValues.ts --compare "$RUNNER_TEMP/stack-values-before.json" > "$RUNNER_TEMP/body.md"
+
+      # Fails on an expired copy; one past its validUntil only warns, as it does at runtime.
+      - name: Check the stack copies
+        id: check
+        if: always() && steps.update.outcome != 'skipped'
+        working-directory: packages/cli
+        run: bun run check:stacks
+
+      - name: Open pull request
+        if: always() && steps.update.outputs.changed == 'true' && steps.check.outcome == 'success'
+        uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
+        with:
+          branch: chore/update-stacks
+          base: main
+          title: "chore(cli): update bundled stack copies"
+          commit-message: "chore(cli): update bundled stack copies"
+          body-path: ${{ runner.temp }}/body.md
+          add-paths: |
+            packages/cli/.trinity
+            packages/cli/package.json
+            examples
+
+      - name: Fail if a stack failed to update
+        if: always() && steps.update.outputs.status != '0' && steps.update.outputs.status != '2'
+        run: |
+          echo "::error::Updating the stacks failed; see the Update stack copies step."
+          exit 1
