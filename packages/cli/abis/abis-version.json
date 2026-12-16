@@ -1,0 +1,19 @@
+{
+  "tag": "v2.0.1",
+  "files": {
+    "DotnsContentResolver.json": "1b84d1a954237b21c8fbf98ed11a50b888f5de0cf50841b1cac2bbced89c3b1e",
+    "DotnsNameEscrow.json": "db83388af46bb5495fea24612f70add7a1fa138191a454b27fab09a1338ece13",
+    "DotnsNameWhitelist.json": "14a35bcb5331d90be4446208f6a8fc7204cfaaa26f7e23713106585f64025e8b",
+    "DotnsPopController.json": "44d3430dd98a6266e3cc348536c11d139e12caa5c76bab90641fa1aa02c541f3",
+    "DotnsRegistrar.json": "545dd0dd169e44e3ba0ce96b95a1e2b476afd3919fa8b7c793426e6d978e2965",
+    "DotnsRegistrarController.json": "84636225c60e028389ad34a4a9eeeb949eb0505dc83d97c73af79c99217eeaac",
+    "DotnsRegistry.json": "89ed35af677e3dbdd565acc8c9cbb6954a4f13d22d00c86562b2ad6de10f4640",
+    "DotnsResolver.json": "2c5285ec76956154c692bbcfa813c60570de3d410516ac0fdd43f2b6e2c8f941",
+    "DotnsReverseResolver.json": "ab2c673692eab9b600afcfe1c638a1f9690467959968b2dcd64c261af579fa58",
+    "DotnsPopResolver.json": "067c9d8ecb8c02fa69ec003f4e33036e500e6ef6398f20f202fb5f0cf76b32c0",
+    "LabelStore.json": "87df2e64d7916474ebac3a644188bee88dda74b8619e4fe625258771fbb428ca",
+    "PopRules.json": "d6e8e852bd21cdd00e537e20f1d0bda07044df37e1346d72cddf92b9021acd6c",
+    "StoreFactory.json": "9a238030479e9400dc9f21804b018a742592adfaae7d7578cd1f52cd2a9d7f74",
+    "UserStore.json": "f20fe2b35e638195cdb20e6143c918c46def7c43807e98b233b3acc3ce092702"
+  }
+}

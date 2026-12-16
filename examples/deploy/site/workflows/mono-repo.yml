@@ -53,7 +53,7 @@ jobs:
       register-base: true
       max-retries: 10
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
 
   deploy-docs:
     name: Deploy Docs
@@ -66,7 +66,7 @@ jobs:
       register-base: true
       max-retries: 10
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
 
   deploy-admin:
     name: Deploy Admin
@@ -79,4 +79,4 @@ jobs:
       register-base: true
       max-retries: 10
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}

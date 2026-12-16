@@ -15,6 +15,7 @@ export {
   isSupportedProtocolVersion,
   readProtocolVersion,
   checkProtocolVersion,
+  runsProtocolAtLeast,
   UnsupportedProtocolVersionError,
 } from "./protocolVersion";
 
@@ -22,8 +23,12 @@ export {
   classifyDomainName,
   tryClassifyDomainName,
   ensureDomainNotRegistered,
+  ensureNotGranted,
+  NameGrantedError,
   generateCommitment,
   submitCommitment,
+  commitRegistration,
+  readCommittedPricingVersion,
   waitForMinimumCommitmentAge,
   readDomainOwner,
   readCommitmentStatus,
@@ -46,6 +51,7 @@ export {
 export type {
   GenerateCommitmentOptions,
   GeneratedCommitment,
+  CommitRegistrationHooks,
   WaitForCommitmentOptions,
   CommitmentStatus,
   RegistrationResult,
@@ -142,8 +148,19 @@ export type { PrimaryNameResult } from "../commands/reverseRecord";
 
 export { checkAccountMapped } from "../commands/accountChecks";
 
-export { DOTNS_ENVIRONMENTS } from "../utils/constants";
-export type { DotnsEnvironmentId, DotnsContractAddresses } from "../utils/constants";
+export {
+  DOTNS_ENVIRONMENTS,
+  StackExpiredError,
+  checkStackCurrent,
+  loadDotnsStack,
+} from "../utils/environments";
+export type {
+  BundledEnvironment,
+  StackCurrency,
+  DotnsEnvironmentId,
+  DotnsEnvironmentConfig,
+  DotnsContractAddresses,
+} from "../utils/environments";
 export { ReviveClientWrapper, getChainTokenInfo } from "../client/polkadotClient";
 export type { PolkadotApiClient, NativeTokenInfo } from "../client/polkadotClient";
 export { ProofOfPersonhoodStatus } from "../types/types";

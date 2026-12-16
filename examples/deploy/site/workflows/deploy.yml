@@ -36,4 +36,4 @@ jobs:
       mode: production
       register-base: true
     secrets:
-      mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
+      dotns-mnemonic: ${{ secrets.DOTNS_MNEMONIC }}
