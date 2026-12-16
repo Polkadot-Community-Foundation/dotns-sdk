@@ -104,7 +104,7 @@ const BUNDLED_STACK_REQUIREMENTS: StackRequirements = {
 
 export type DotnsEnvironmentConfig = {
   /**
-   * `paseo-v2`, `previewnet` or `polkadot` for a bundled stack or a copy signed with its key;
+   * `devnet`, `paseo-v2`, `previewnet` or `polkadot` for a bundled stack or a copy signed with its key;
    * otherwise the descriptor's `id` with a suffix derived from the stack, so it never matches
    * a bundled id or another stack's.
    */
@@ -127,6 +127,7 @@ export type DotnsEnvironmentConfig = {
 // Values `--env` accepts for each bundled environment. `DotnsEnvironmentId` derives from its keys,
 // since the package does not ship the generated `.trinity` module the stacks come from.
 const ALIASES = {
+  devnet: ["devnet", "dev", "products-devnet", "pcf-devnet"],
   "paseo-v2": ["paseo-v2", "paseo", "paseo_v2", "paseo-next-v2", "v2", "next", "next-v2"],
   previewnet: ["previewnet", "preview-net", "preview", "ppn"],
   polkadot: ["polkadot", "mainnet", "polkadot-asset-hub", "dot"],
@@ -140,7 +141,7 @@ export type BundledEnvironment = DotnsEnvironmentConfig & {
   publishedLink: string;
 };
 
-const DEFAULT_DOTNS_ENVIRONMENT: DotnsEnvironmentId = "polkadot";
+const DEFAULT_DOTNS_ENVIRONMENT: DotnsEnvironmentId = "devnet";
 
 const BUNDLED_IDS = Object.keys(ALIASES) as DotnsEnvironmentId[];
 

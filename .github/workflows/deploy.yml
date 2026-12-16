@@ -367,7 +367,7 @@ jobs:
         run: |
           # A dot.li-style gateway serves a name as a subdomain: strip the .dot TLD
           # and append the per-environment gateway domain. Keep this map in sync with
-          # packages/cli/src/utils/constants.ts `dotliGateways`.
+          # the `web-gateway` service of each bundled stack in packages/cli/.trinity.
           # e.g. devnet: pr170.dotns.dot -> https://pr170.dotns.dev-dot.li
           STEM="${FQDN%.dot}"
           case "$DEPLOY_ENV" in

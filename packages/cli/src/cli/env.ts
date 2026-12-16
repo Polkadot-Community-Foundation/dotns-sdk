@@ -150,7 +150,7 @@ function formatStackProblem(message: string, publishedLink: string | null): stri
 
 /**
  * Selects and activates the network a command runs on: a flag (`--stack` or `--env`/`--network`),
- * else `DOTNS_STACK` or `DOTNS_ENV`, else polkadot. Returns the environment and, when its stack is
+ * else `DOTNS_STACK` or `DOTNS_ENV`, else devnet. Returns the environment and, when its stack is
  * past `validUntil`, the warning to show. Fails when `--stack` is combined with `--env`/`--network`,
  * when both `DOTNS_STACK` and `DOTNS_ENV` are set, when the stack cannot be loaded, or when it is
  * past `expiresAt`; the active network then stays as it was.

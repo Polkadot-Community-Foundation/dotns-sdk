@@ -24,12 +24,12 @@ function clearSelection() {
   for (const name of SAVED_ENV) delete process.env[name];
 }
 
-test("defaults to polkadot", async () => {
+test("defaults to devnet", async () => {
   clearSelection();
 
   await selectDotnsEnvironment({});
-  expect(getActiveDotnsEnvironment().id).toBe("polkadot");
-  expect(resolveRpc()).toBe(DOTNS_ENVIRONMENTS.polkadot.rpc);
+  expect(getActiveDotnsEnvironment().id).toBe("devnet");
+  expect(resolveRpc()).toBe(DOTNS_ENVIRONMENTS.devnet.rpc);
 });
 
 // Built-in stacks run only from the copies bundled with the CLI.
@@ -51,8 +51,38 @@ test("accepts friendly paseo-v2 aliases, including the stack's own name", () => 
 
 test("accepts polkadot aliases", () => {
   expect(resolveDotnsEnvironmentId("mainnet")).toBe("polkadot");
-  expect(resolveDotnsEnvironmentId(undefined)).toBe("polkadot");
   expect(resolveDotnsEnvironmentId("Polkadot")).toBe("polkadot");
+});
+
+test("accepts devnet aliases, including the stack's own name", () => {
+  expect(resolveDotnsEnvironmentId(undefined)).toBe("devnet");
+  expect(resolveDotnsEnvironmentId("dev")).toBe("devnet");
+  expect(resolveDotnsEnvironmentId("products-devnet")).toBe("devnet");
+  expect(resolveDotnsEnvironmentId("pcf-devnet")).toBe("devnet");
+});
+
+// The devnet set was deployed through its own CREATE3 factory, so it shares no address with
+// the Paseo or Polkadot books. A changed copy that moves any of these points the CLI at
+// another deployment, so the expected set is pinned here.
+test("devnet runs the PCF devnet address book on Paseo Asset Hub", () => {
+  const devnet = DOTNS_ENVIRONMENTS.devnet;
+  expect(devnet.genesisHash).toBe(
+    "0xd6eec26135305a8ad257a20d003357284c8aa03d0bdb2b357ab0a22371e11ef2",
+  );
+  expect(devnet.contracts).toEqual({
+    DOTNS_REGISTRAR: "0xc609e0c2DAB4433d55a32FB098Db8788C1956302",
+    DOTNS_REGISTRAR_CONTROLLER: "0x59dcF8BfFFa7239243785C3fC336D8Bb22312e8c",
+    DOTNS_REGISTRY: "0xb052E5EfC5ADEff1f21d48DEfb5169Cb394A1a73",
+    DOTNS_RESOLVER: "0xFcB74C073a2d14dc65B178Bb873f4dE51318DDC2",
+    DOTNS_REVERSE_RESOLVER: "0x736e067290AE71f841399575ABfc8b2BAA5Eed7E",
+    DOTNS_POP_RESOLVER: "0x398912c9bb03180Ff049f0E034FE2E0024fb8406",
+    DOTNS_CONTENT_RESOLVER: "0x7e75491ecfb04900EB05ee63CABA2B33900aABB5",
+    STORE_FACTORY: "0x5Df012daA06cA2602DA153309C2E3A83284Cb879",
+    DOTNS_RULES: "0xD5Ee34610F06f7FF4668aB4fabE2393B65a43AE7",
+    DOTNS_POP_CONTROLLER: "0xC3a3EdAb753F91488fD84E6134b5b0325dc22452",
+    DOTNS_NAME_ESCROW: "0xb50269322010DeeF2afb162c009Caf897971952C",
+    MULTICALL3: "0x92640655c5c7ee7E42F0B5aD68D205a8A767b81C",
+  });
 });
 
 test("an unknown environment points at --stack", () => {
@@ -60,6 +90,7 @@ test("an unknown environment points at --stack", () => {
 });
 
 test("each environment id runs from its bundled stack", () => {
+  expect(DOTNS_ENVIRONMENTS.devnet.descriptor.id).toBe("pcf-devnet");
   expect(DOTNS_ENVIRONMENTS["paseo-v2"].descriptor.id).toBe("paseo-next-v2");
   expect(DOTNS_ENVIRONMENTS.previewnet.descriptor.id).toBe("previewnet");
   expect(DOTNS_ENVIRONMENTS.polkadot.descriptor.id).toBe("polkadot");
