@@ -195,17 +195,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-        with:
-          sparse-checkout: .github/actions
 
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
 
+      # Built from the tagged commit, like the deploy above, so this step does not depend on
+      # the in-tree CLI version being published to npm.
       - name: Setup CLI
         uses: ./.github/actions/setup-cli
         with:
-          source: release
+          source: source
 
       - name: Set app.dotns.dot contenthash
         shell: bash

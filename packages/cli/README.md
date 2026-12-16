@@ -174,9 +174,9 @@ dotns --env polkadot lookup name alice
 ### Network stacks
 
 Each environment runs from a signed [Trinity stack descriptor](https://github.com/paritytech/trinity-user-agents/blob/main/docs/rfcs/trinity-stack-descriptor.md)
-bundled with the CLI: `polkadot`, `paseo-v2` (the `paseo-next-v2` stack) and `previewnet`. The
-stack provides the Asset Hub, Bulletin and People chain endpoints and genesis hashes, the IPFS and
-web gateways, the block explorer and the dotNS contract addresses. Commands never fetch a bundled
+bundled with the CLI: `devnet` (the `pcf-devnet` stack), `polkadot`, `paseo-v2` (the `paseo-next-v2`
+stack) and `previewnet`. The stack provides the Asset Hub, Bulletin and People chain endpoints and
+genesis hashes, the IPFS and web gateways, the block explorer and the dotNS contract addresses. Commands never fetch a bundled
 stack; a new CLI release carries the newer copies.
 
 `bulletin upload` verifies an upload over P2P by dialing the `/ws` and `/wss` boot nodes of the
